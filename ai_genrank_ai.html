@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 카페 배심원 — GenRank 기반 부산 카페 AI 의견 비교</title>
+<meta name="description" content="서면·해운대·부산 카페를 두고 글로벌 LLM과 국내·검색 AI 6곳의 최근 4주 언급 데이터를 배심원 평결로 비교하세요. 이름 병합, 진영별 판결문, 지도 바로가기를 제공합니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 카페 배심원 — AI 6곳의 카페 추천 평결">
+<meta property="og:description" content="글로벌 LLM vs 국내·검색 AI, 의견이 일치한 카페와 정반대로 갈린 카페를 한눈에 확인하세요.">
+<meta property="og:url" content="https://cafe-jury.vercel.app/">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AI 카페 배심원">
+<meta name="twitter:description" content="GenRank.com 데이터로 AI 6곳의 카페 추천과 진영별 의견 차이를 판결합니다.">
+<link rel="canonical" href="https://cafe-jury.vercel.app/">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #f5efe7;
+    --surface: #ffffff;
+    --surface-soft: #faf6f1;
+    --line: #e4d8ca;
+    --line-strong: #ccb9a4;
+    --ink: #241913;
+    --muted: #6e5d50;
+    --subtle: #928275;
+    --espresso: #4b2d1b;
+    --espresso-hover: #382114;
+    --accent: #8f4f24;
+    --global-bg: #eef2ff;
+    --global-ink: #3730a3;
+    --search-bg: #ecfdf5;
+    --search-ink: #047857;
+    --split-bg: #fef3c7;
+    --split-ink: #92400e;
+    --err-bg: #fef2f2;
+    --err-ink: #991b1b;
+    --err-line: #fecaca;
+    --shadow: 0 12px 32px rgba(36, 25, 19, 0.08);
+    --radius: 18px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding: 28px 16px 48px;
+  }
+
+  .wrap {
+    max-width: 540px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 22px;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    background: var(--espresso);
+    color: #fff;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 16px rgba(75, 45, 27, 0.22);
+  }
+  h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 0;
+  }
+  .subtitle {
+    margin: 6px 0 0;
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+
+  /* Controls */
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 4px 14px rgba(36, 25, 19, 0.04);
+  }
+  .control-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  select, button {
+    font-family: inherit;
+    font-size: 15px;
+    border-radius: 12px;
+    transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  select:focus, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .btn-primary {
+    padding: 12px 20px;
+    background: var(--espresso);
+    color: #fff;
+    border: 0;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--espresso-hover); }
+  .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .mode-btn {
+    padding: 9px 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mode-btn:hover { background: var(--surface-soft); color: var(--ink); }
+  .mode-btn[aria-pressed="true"] {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+
+  /* Alert / Error / Status */
+  .status-box {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    text-align: left;
+  }
+  .status-error {
+    background: var(--err-bg);
+    color: var(--err-ink);
+    border: 1px solid var(--err-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .status-empty {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    text-align: center;
+  }
+  .btn-retry {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid #f87171;
+    background: #fff;
+    color: var(--err-ink);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Loading Skeleton */
+  .skeleton {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 20px;
+    margin-top: 16px;
+  }
+  .sk-line {
+    height: 14px;
+    border-radius: 7px;
+    background: linear-gradient(90deg, #ede5db 25%, #f6f1ea 50%, #ede5db 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    margin-bottom: 12px;
+  }
+  .sk-title { height: 28px; width: 58%; margin: 0 auto 14px; }
+  .sk-box { height: 64px; width: 100%; margin-bottom: 16px; }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Verdict Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    margin-top: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .verdict-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-soft);
+    color: var(--espresso);
+    border: 1px solid var(--line);
+  }
+  .verdict-badge.unanimous { background: var(--search-bg); color: var(--search-ink); border-color: #a7f3d0; }
+  .verdict-badge.split { background: var(--split-bg); color: var(--split-ink); border-color: #fde68a; }
+
+  .cafe-name {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 4px 0 4px;
+    text-align: center;
+  }
+  .alias-note {
+    text-align: center;
+    font-size: 12px;
+    color: var(--subtle);
+    margin: 0 0 12px;
+  }
+
+  .verdict-summary {
+    text-align: center;
+    font-size: 14.5px;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  .verdict-summary strong { color: var(--ink); }
+
+  /* Verdict Rationale Box */
+  .rationale {
+    background: var(--surface-soft);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--espresso);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+  .rationale-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--espresso);
+    margin: 0 0 4px;
+  }
+  .rationale p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  /* Camp Metrics */
+  .camp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .metric {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+    background: #fff;
+  }
+  .metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .metric-val {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .metric.global .metric-val { color: var(--global-ink); }
+  .metric.search .metric-val { color: var(--search-ink); }
+
+  /* Jury List */
+  .jury-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 8px;
+    text-align: left;
+  }
+  .jury-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 18px;
+    border-top: 1px solid var(--line);
+  }
+  .jury-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    align-items: center;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .jury-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .jury-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .camp-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .camp-tag.global { background: var(--global-bg); color: var(--global-ink); }
+  .camp-tag.search { background: var(--search-bg); color: var(--search-ink); }
+
+  .jury-right {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--espresso);
+    white-space: nowrap;
+  }
+  .jury-item.no .jury-name,
+  .jury-item.no .jury-right {
+    color: var(--subtle);
+    font-weight: 500;
+  }
+  .bar-track {
+    grid-column: 1 / -1;
+    height: 5px;
+    border-radius: 99px;
+    background: #efe7dd;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--espresso);
+  }
+  .bar-fill.search { background: #059669; }
+  .bar-fill.global { background: #4f46e5; }
+
+  /* Action Links (Maps) */
+  .map-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .map-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 0.15s;
+  }
+  .map-link:hover { background: #ece3d8; }
+
+  .btn-secondary {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--espresso);
+    background: #fff;
+    color: var(--espresso);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-secondary:hover { background: var(--surface-soft); }
+
+  /* Candidate Table */
+  .board {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-top: 16px;
+    text-align: left;
+  }
+  .board-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .board h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .board-meta {
+    font-size: 12px;
+    color: var(--subtle);
+  }
+  .cand-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cand-btn {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    padding: 10px 4px;
+    border-radius: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .cand-btn:hover { background: var(--surface-soft); }
+  .cand-btn.active {
+    background: #f5ede3;
+    border-radius: 8px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .cand-name { font-size: 14px; font-weight: 700; display: block; }
+  .cand-sub { font-size: 12px; color: var(--muted); }
+  .cand-score {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--espresso);
+    white-space: nowrap;
+  }
+
+  /* Info / SEO Section */
+  .about {
+    margin-top: 22px;
+    padding: 16px 18px;
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: left;
+  }
+  .about h2 {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    margin: 0 0 6px;
+  }
+  .about p { margin: 0 0 6px; }
+  .about p:last-child { margin-bottom: 0; }
+
+  footer {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 18px;
+    text-align: center;
+    line-height: 1.65;
+  }
+  footer a {
+    color: var(--espresso);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v18"/>
+        <path d="M5 7h14"/>
+        <path d="M3 14l2-7 2 7a2.5 2.5 0 0 1-4 0Z"/>
+        <path d="M17 14l2-7 2 7a2.5 2.5 0 0 1-4 0Z"/>
+        <path d="M8 21h8"/>
+      </svg>
+    </div>
+    <h1>AI 카페 배심원</h1>
+    <p class="subtitle">한 곳의 AI 추천만 믿기 어렵다면, 글로벌 LLM과 국내·검색 AI 6곳의 평결을 비교해 보세요.</p>
+  </header>
+
+  <section class="controls" aria-label="판결 조건 선택">
+    <div class="control-row">
+      <select id="region" aria-label="지역 선택">
+        <option value="busan-seomyeon">부산 서면</option>
+        <option value="busan-haeundae">부산 해운대</option>
+        <option value="busan">부산 전체</option>
+      </select>
+      <button id="go" class="btn-primary" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 5l5 5"/>
+          <path d="M5 14l9-9 5 5-9 9z"/>
+          <path d="M3 21h7"/>
+        </svg>
+        <span id="go-label">판결하기</span>
+      </button>
+    </div>
+    <div class="mode-tabs" role="group" aria-label="판결 모드">
+      <button type="button" class="mode-btn" data-mode="random" aria-pressed="true">추천 판결</button>
+      <button type="button" class="mode-btn" data-mode="consensus" aria-pressed="false">최다 합의</button>
+      <button type="button" class="mode-btn" data-mode="split" aria-pressed="false">의견 분열</button>
+    </div>
+  </section>
+
+  <div id="status" class="status-box" hidden role="alert"></div>
+
+  <div id="skeleton" class="skeleton" hidden aria-hidden="true">
+    <div class="sk-line sk-title"></div>
+    <div class="sk-line" style="width:72%;margin:0 auto 16px"></div>
+    <div class="sk-line sk-box"></div>
+    <div class="sk-line"></div>
+    <div class="sk-line"></div>
+    <div class="sk-line" style="width:84%"></div>
+  </div>
+
+  <article id="card" class="card" hidden>
+    <div class="card-top">
+      <span class="kicker" id="card-kicker">오늘의 판결</span>
+      <span class="verdict-badge" id="verdict-badge">과반 합의</span>
+    </div>
+    <h2 class="cafe-name" id="name"></h2>
+    <p class="alias-note" id="alias-note" hidden></p>
+    <p class="verdict-summary" id="verdict"></p>
+
+    <div class="rationale">
+      <div class="rationale-title">판결문 · 왜 이런 결과가 나왔나</div>
+      <p id="rationale-text"></p>
+    </div>
+
+    <div class="camp-grid">
+      <div class="metric global">
+        <span class="metric-label">글로벌 LLM</span>
+        <span class="metric-val" id="m-global">-</span>
+      </div>
+      <div class="metric search">
+        <span class="metric-label">검색·국내 AI</span>
+        <span class="metric-val" id="m-search">-</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">언급 안정성</span>
+        <span class="metric-val" id="m-rate">-</span>
+      </div>
+    </div>
+
+    <h3 class="jury-title">배심원별 4주 언급 내역</h3>
+    <ul id="jury" class="jury-list"></ul>
+
+    <div class="map-actions" aria-label="지도에서 확인하기">
+      <a id="map-naver" class="map-link" target="_blank" rel="noopener noreferrer">네이버 지도</a>
+      <a id="map-kakao" class="map-link" target="_blank" rel="noopener noreferrer">카카오맵</a>
+      <a id="map-google" class="map-link" target="_blank" rel="noopener noreferrer">구글 지도</a>
+    </div>
+
+    <button id="share" class="btn-secondary" type="button">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+      </svg>
+      <span id="share-label">판결문 링크 복사</span>
+    </button>
+  </article>
+
+  <section id="board" class="board" hidden aria-label="지역 후보 카페 비교">
+    <div class="board-head">
+      <h3>지역 내 언급 카페 목록</h3>
+      <span class="board-meta" id="board-meta"></span>
+    </div>
+    <ul id="cand-list" class="cand-list"></ul>
+  </section>
+
+  <section class="about" aria-label="서비스 소개">
+    <h2>AI 카페 배심원은 무엇이 다른가요?</h2>
+    <p>GenRank.com의 최근 4주 API 데이터를 불러와 <strong>글로벌 LLM</strong>(Claude·GPT·Gemini 등)과 <strong>검색·국내 AI</strong>(Naver AI·Google AI Overviews 등)의 추천이 일치하는 곳과 엇갈리는 곳을 자동으로 분류합니다.</p>
+    <p>한글·영문 표기나 지점명 차이로 분리된 카페(예: <code>라숲</code> / <code>LASOOP 서면</code>)는 별칭 사전 및 이름 정규화 규칙으로 병합해 집계합니다. 판결 결과를 확인한 뒤에는 네이버 지도·카카오맵·구글 지도에서 실제 위치와 영업 정보를 바로 확인할 수 있습니다.</p>
+  </section>
+
+  <footer id="foot">
+    데이터 출처: <a id="source-link" href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener noreferrer">GenRank.com</a>
+    <span id="foot-detail"></span>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const REGION_LABELS = {
+  'busan-seomyeon': '서면',
+  'busan-haeundae': '해운대',
+  'busan': '부산'
+};
+
+// 한글·영문 및 지점 표기 차이로 쪼개진 동일 카페 병합 사전
+const ALIAS_GROUPS = [
+  { canonical: '라숲', patterns: ['라숲', 'lasoop'] },
+  { canonical: '블랙업커피', patterns: ['블랙업커피', 'blackupcoffee', 'blackup'] },
+  { canonical: '모모스커피', patterns: ['모모스커피', 'momoscoffee', 'momos'] },
+  { canonical: '전포카페거리', patterns: ['전포'] },
+  { canonical: 'fm커피', patterns: ['fm커피', 'fmcoffee'] }
+];
+
+const BRANCH_SUFFIX_RE = /(서면본점|해운대본점|전포본점|부산본점|서면점|해운대점|전포점|부산점|서면역점|해운대역점|광안리점|본점|직영점|서면|해운대|전포동|전포|부산|카페)$/g;
+
+const cache = {};
+let current = null;
+let currentMode = 'random';
+let lastData = null;
+let lastCandidates = [];
+
+function classifyCamp(model) {
+  const s = `${model.model_id || ''} ${model.name || ''}`.toLowerCase();
+  if (/naver|overview|bing|perplexity|search|briefing|ai tab|daum|kakao/.test(s)) return 'search';
+  if (/claude|gpt|openai|gemini|llama|grok|mistral|anthropic|deepseek/.test(s)) return 'global';
+  return 'search';
+}
+
+function normalizeName(raw) {
+  let base = (raw || '')
+    .toLowerCase()
+    .replace(/[\s\-_·.,()[\]/]+/g, '')
+    .trim();
+
+  // 명시적 별칭 매칭 우선 (오병합 방지)
+  for (const g of ALIAS_GROUPS) {
+    if (g.canonical !== '전포카페거리' && g.patterns.some(p => base.includes(p.toLowerCase().replace(/\s+/g, '')))) {
+      return g.canonical.toLowerCase().replace(/\s+/g, '');
+    }
+  }
+
+  let stripped = base;
+  let prev;
+  do {
+    prev = stripped;
+    stripped = stripped.replace(BRANCH_SUFFIX_RE, '');
+  } while (stripped !== prev && stripped.length >= 2);
+
+  return stripped || base;
+}
+
+function pickDisplayName(names) {
+  // 한글 포함 이름을 우선하고, 가장 간결하고 대표적인 이름 선택
+  const sorted = [...names].sort((a, b) => {
+    const aHasKo = /[가-힣]/.test(a);
+    const bHasKo = /[가-힣]/.test(b);
+    if (aHasKo !== bHasKo) return aHasKo ? -1 : 1;
+    return a.length - b.length;
+  });
+  return sorted[0];
+}
+
+function mergeEntities(d) {
+  const groups = new Map();
+  const modelIds = d.models.map(m => m.model_id);
+
+  for (const e of d.entities) {
+    const key = normalizeName(e.name);
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        id: e.id,
+        ids: [e.id],
+        rawNames: [e.name],
+        byModel: new Map(modelIds.map(id => [id, { mentions: 0, trials: 0 }]))
+      });
+    } else {
+      const g = groups.get(key);
+      g.ids.push(e.id);
+      if (!g.rawNames.includes(e.name)) g.rawNames.push(e.name);
+    }
+
+    const g = groups.get(key);
+    for (const m of d.models) {
+      const cell = d.cells.find(c => c.entity_id === e.id && c.model_id === m.model_id);
+      if (!cell) continue;
+      const acc = g.byModel.get(m.model_id);
+      // 동일 카페가 여러 이름으로 중복 카운트된 경우 trials 상한 내에서 합산
+      acc.trials = Math.max(acc.trials, cell.trials || 0);
+      acc.mentions = Math.min(acc.trials || cell.mentions, acc.mentions + (cell.mentions || 0));
+    }
+  }
+
+  return [...groups.values()].map(g => {
+    const jury = d.models.map(m => {
+      const acc = g.byModel.get(m.model_id);
+      return {
+        model_id: m.model_id,
+        name: m.name,
+        camp: classifyCamp(m),
+        mentions: acc.mentions,
+        trials: acc.trials
+      };
+    });
+
+    const totalMentions = jury.reduce((s, j) => s + j.mentions, 0);
+    const totalTrials = jury.reduce((s, j) => s + j.trials, 0);
+    const globalJury = jury.filter(j => j.camp === 'global');
+    const searchJury = jury.filter(j => j.camp === 'search');
+    const globalYes = globalJury.filter(j => j.mentions > 0).length;
+    const searchYes = searchJury.filter(j => j.mentions > 0).length;
+    const globalRate = globalJury.length ? globalYes / globalJury.length : 0;
+    const searchRate = searchJury.length ? searchYes / searchJury.length : 0;
+    const splitScore = Math.abs(globalRate - searchRate);
+
+    return {
+      id: g.id,
+      ids: g.ids,
+      name: pickDisplayName(g.rawNames),
+      rawNames: g.rawNames,
+      merged: g.rawNames.length > 1,
+      jury,
+      yes: jury.filter(j => j.mentions > 0).length,
+      total: jury.length,
+      totalMentions,
+      totalTrials,
+      rate: totalTrials ? Math.round((totalMentions / totalTrials) * 100) : 0,
+      globalYes,
+      globalTotal: globalJury.length,
+      searchYes,
+      searchTotal: searchJury.length,
+      splitScore
+    };
+  }).sort((a, b) => b.yes - a.yes || b.totalMentions - a.totalMentions);
+}
+
+function buildVerdict(cafe) {
+  const gText = cafe.globalTotal ? `글로벌 LLM ${cafe.globalYes}/${cafe.globalTotal}` : '';
+  const sText = cafe.searchTotal ? `검색·국내 AI ${cafe.searchYes}/${cafe.searchTotal}` : '';
+
+  if (cafe.yes === cafe.total && cafe.total > 0) {
+    return {
+      label: '만장일치',
+      cls: 'unanimous',
+      text: `배심원 ${cafe.total}곳이 모두 언급했습니다. 최근 4주간 총 ${cafe.totalMentions}/${cafe.totalTrials}회(${cafe.rate}%) 노출되어, 글로벌·국내 AI를 가리지 않고 꾸준히 추천되는 안정적인 선택지입니다.`
+    };
+  }
+  if (cafe.searchTotal > 0 && cafe.globalTotal > 0 && cafe.searchYes > 0 && cafe.globalYes === 0) {
+    return {
+      label: '진영 분열',
+      cls: 'split',
+      text: `${sText}곳만 추천하고 ${gText}곳은 언급하지 않았습니다. 실시간 웹·블로그 검색 의존도가 높은 AI에만 포착되는 로컬 강자이거나, 최신 인기 상승 카페일 가능성이 높습니다.`
+    };
+  }
+  if (cafe.searchTotal > 0 && cafe.globalTotal > 0 && cafe.globalYes > 0 && cafe.searchYes === 0) {
+    return {
+      label: '진영 분열',
+      cls: 'split',
+      text: `${gText}곳만 언급하고 ${sText}곳은 언급하지 않았습니다. 최신 국내 검색 결과보다 해외·사전학습 인지도나 대표성 덕분에 선택된 클래식 후보일 수 있습니다.`
+    };
+  }
+  if (cafe.splitScore >= 0.5) {
+    const lead = (cafe.searchYes / Math.max(1, cafe.searchTotal)) > (cafe.globalYes / Math.max(1, cafe.globalTotal))
+      ? '검색·국내 AI 쪽이 더 강하게 밀고 있습니다'
+      : '글로벌 LLM 쪽이 더 강하게 밀고 있습니다';
+    return {
+      label: '의견 분열',
+      cls: 'split',
+      text: `${gText} · ${sText}로 진영 간 온도 차가 뚜렷합니다. ${lead}. 실제 지도 리뷰와 최근 영업 정보를 확인해 결정하는 것이 안전합니다.`
+    };
+  }
+  if (cafe.yes >= Math.ceil(cafe.total / 2)) {
+    return {
+      label: '과반 합의',
+      cls: '',
+      text: `${cafe.total}곳 중 ${cafe.yes}곳(${gText} · ${sText})의 동의를 얻었습니다. 최근 4주 언급 안정성은 ${cafe.rate}%로, 두 진영에서 고르게 언급되는 무난한 추천입니다.`
+    };
+  }
+  return {
+    label: '소수 의견',
+    cls: '',
+    text: `배심원 ${cafe.total}곳 중 ${cafe.yes}곳(${gText} · ${sText})만 언급한 숨은 후보입니다. 언급 빈도(${cafe.rate}%)가 낮은 만큼 아래 지도 링크로 최근 후기를 꼭 확인해 보세요.`
+  };
+}
+
+function updateUrl(region, cafeId, mode) {
+  const params = new URLSearchParams();
+  params.set('region', region);
+  if (mode && mode !== 'random') params.set('mode', mode);
+  if (cafeId) params.set('cafe', cafeId);
+  history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
+}
+
+function showStatus(type, htmlContent) {
+  const box = $('status');
+  box.className = `status-box ${type === 'error' ? 'status-error' : 'status-empty'}`;
+  box.innerHTML = htmlContent;
+  box.hidden = false;
+}
+
+function clearStatus() {
+  $('status').hidden = true;
+  $('status').innerHTML = '';
+}
+
+function resetFooter() {
+  $('source-link').href = 'https://www.genrank.com/ko-kr';
+  $('foot-detail').textContent = '';
+}
+
+function updateFooter(d) {
+  const srcUrl = d.source_url || d.category_url || d.url || 'https://www.genrank.com/ko-kr';
+  $('source-link').href = srcUrl;
+  const parts = [];
+  if (d.question) parts.push(`질문 "${d.question}"`);
+  if (d.week) parts.push(`${d.week} 주 기준 최근 4주`);
+  $('foot-detail').textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
+}
+
+async function load(region) {
+  if (cache[region]) return cache[region];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const r = await fetch('/api/results?region=' + encodeURIComponent(region), { signal: ctrl.signal });
+    let d;
+    try { d = await r.json(); } catch { throw new Error('서버 응답 형식을 읽지 못했습니다.'); }
+    if (!r.ok) throw new Error(d?.error || `데이터 조회 실패 (${r.status})`);
+    if (!d?.entities?.length || !d?.models?.length) {
+      throw new Error('EMPTY');
+    }
+    cache[region] = d;
+    return d;
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      throw new Error('응답이 10초 이상 지연되었습니다. 잠시 후 다시 시도해 주세요.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function pickCafe(list, mode, requestedId) {
+  if (requestedId) {
+    const found = list.find(c => c.id === requestedId || c.ids.includes(requestedId));
+    if (found) return found;
+  }
+  if (mode === 'consensus') {
+    return list[0];
+  }
+  if (mode === 'split') {
+    const splits = [...list]
+      .filter(c => c.yes >= 1)
+      .sort((a, b) => b.splitScore - a.splitScore || b.totalMentions - a.totalMentions);
+    const pool = splits.filter(c => c.splitScore > 0 && c.id !== current?.id);
+    if (pool.length) return pool[0];
+    if (splits.length) return splits[0];
+  }
+  let pool = list.filter(c => c.yes >= 3 && c.id !== current?.id);
+  if (!pool.length) pool = list.filter(c => c.yes >= 2 && c.id !== current?.id);
+  if (!pool.length) pool = list.filter(c => c.id !== current?.id);
+  if (!pool.length) pool = list;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function renderCard(d, cafe, region) {
+  current = cafe;
+  const v = buildVerdict(cafe);
+
+  $('card-kicker').textContent = `${REGION_LABELS[region] || region} · 오늘의 판결`;
+  $('verdict-badge').textContent = v.label;
+  $('verdict-badge').className = `verdict-badge ${v.cls}`;
+  $('name').textContent = cafe.name;
+
+  if (cafe.merged) {
+    $('alias-note').textContent = `동일 카페 표기 병합됨: ${cafe.rawNames.join(' · ')}`;
+    $('alias-note').hidden = false;
+  } else {
+    $('alias-note').hidden = true;
+  }
+
+  $('verdict').innerHTML = `배심원 <strong>${cafe.total}곳 중 ${cafe.yes}곳</strong>이 최근 4주 내 언급했습니다.`;
+  $('rationale-text').textContent = v.text;
+
+  $('m-global').textContent = `${cafe.globalYes}/${cafe.globalTotal}`;
+  $('m-search').textContent = `${cafe.searchYes}/${cafe.searchTotal}`;
+  $('m-rate').textContent = `${cafe.rate}%`;
+
+  $('jury').replaceChildren(...cafe.jury.map(j => {
+    const li = document.createElement('li');
+    li.className = `jury-item${j.mentions ? '' : ' no'}`;
+
+    const left = document.createElement('div');
+    left.className = 'jury-left';
+    const tag = document.createElement('span');
+    tag.className = `camp-tag ${j.camp}`;
+    tag.textContent = j.camp === 'global' ? '글로벌' : '검색·국내';
+    const name = document.createElement('span');
+    name.className = 'jury-name';
+    name.textContent = j.name;
+    left.append(tag, name);
+
+    const right = document.createElement('span');
+    right.className = 'jury-right';
+    right.textContent = j.mentions ? `${j.trials}회 중 ${j.mentions}회` : '언급 없음';
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    const fill = document.createElement('div');
+    fill.className = `bar-fill ${j.camp}`;
+    const pct = j.trials ? Math.round((j.mentions / j.trials) * 100) : 0;
+    fill.style.width = `${pct}%`;
+    track.append(fill);
+
+    li.append(left, right, track);
+    return li;
+  }));
+
+  const mapQuery = encodeURIComponent(`${REGION_LABELS[region] || ''} ${cafe.name} 카페`.trim());
+  $('map-naver').href = `https://map.naver.com/p/search/${mapQuery}`;
+  $('map-kakao').href = `https://map.kakao.com/link/search/${mapQuery}`;
+  $('map-google').href = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+
+  updateFooter(d);
+  $('card').hidden = false;
+  updateUrl(region, cafe.id, currentMode);
+  highlightBoardItem(cafe.id);
+}
+
+function renderBoard(d, list, region) {
+  const mergedCount = list.filter(c => c.merged).length;
+  $('board-meta').textContent = mergedCount
+    ? `총 ${list.length}곳 (${mergedCount}개 이름 병합)`
+    : `총 ${list.length}곳`;
+
+  const topList = list.slice(0, 12);
+  $('cand-list').replaceChildren(...topList.map(c => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cand-btn';
+    btn.dataset.id = c.id;
+
+    const left = document.createElement('div');
+    const nm = document.createElement('span');
+    nm.className = 'cand-name';
+    nm.textContent = c.name + (c.merged ? ' · 병합' : '');
+    const sub = document.createElement('span');
+    sub.className = 'cand-sub';
+    sub.textContent = `글로벌 ${c.globalYes}/${c.globalTotal} · 검색·국내 ${c.searchYes}/${c.searchTotal} · 언급률 ${c.rate}%`;
+    left.append(nm, sub);
+
+    const score = document.createElement('span');
+    score.className = 'cand-score';
+    score.textContent = `${c.yes}/${c.total}`;
+
+    btn.append(left, score);
+    btn.onclick = () => {
+      renderCard(d, c, region);
+      $('card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    li.append(btn);
+    return li;
+  }));
+  $('board').hidden = false;
+}
+
+function highlightBoardItem(cafeId) {
+  document.querySelectorAll('.cand-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.id === cafeId);
+  });
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.mode === mode ? 'true' : 'false');
+  });
+}
+
+async function judge(requestedId) {
+  const region = $('region').value;
+  $('go').disabled = true;
+  $('go-label').textContent = '조회 중…';
+  clearStatus();
+  $('skeleton').hidden = false;
+  $('card').hidden = true;
+
+  try {
+    const d = await load(region);
+    lastData = d;
+    lastCandidates = mergeEntities(d);
+    if (!lastCandidates.length) {
+      $('board').hidden = true;
+      showStatus('empty', '이 지역에는 최근 4주 언급 데이터가 아직 없습니다. 다른 지역을 선택해 주세요.');
+      return;
+    }
+    renderBoard(d, lastCandidates, region);
+    const chosen = pickCafe(lastCandidates, currentMode, requestedId);
+    renderCard(d, chosen, region);
+  } catch (e) {
+    $('board').hidden = true;
+    resetFooter();
+    if (e.message === 'EMPTY') {
+      showStatus('empty', '이 지역에는 최근 4주 언급 데이터가 아직 없습니다. 다른 지역을 선택해 주세요.');
+    } else {
+      const msg = document.createElement('span');
+      msg.textContent = e.message || '데이터를 불러오지 못했습니다.';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-retry';
+      btn.textContent = '다시 시도';
+      btn.onclick = () => judge(requestedId);
+      const box = $('status');
+      box.className = 'status-box status-error';
+      box.replaceChildren(msg, btn);
+      box.hidden = false;
+    }
+  } finally {
+    $('skeleton').hidden = true;
+    $('go').disabled = false;
+    $('go-label').textContent = '판결하기';
+  }
+}
+
+$('go').onclick = () => judge();
+
+$('region').onchange = () => {
+  current = null;
+  lastData = null;
+  lastCandidates = [];
+  $('card').hidden = true;
+  $('board').hidden = true;
+  clearStatus();
+  resetFooter();
+  updateUrl($('region').value, null, currentMode);
+  judge();
+};
+
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.onclick = () => {
+    setMode(btn.dataset.mode);
+    if (lastData && lastCandidates.length) {
+      const chosen = pickCafe(lastCandidates, currentMode, null);
+      renderCard(lastData, chosen, $('region').value);
+    } else {
+      judge();
+    }
+  };
+});
+
+$('share').onclick = async () => {
+  if (!current) return;
+  const params = new URLSearchParams({ region: $('region').value, cafe: current.id });
+  if (currentMode !== 'random') params.set('mode', currentMode);
+  const url = `${location.origin}${location.pathname}?${params.toString()}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    $('share-label').textContent = '링크 복사 완료';
+  } catch {
+    prompt('아래 판결문 주소를 복사하세요', url);
+  }
+  setTimeout(() => { $('share-label').textContent = '판결문 링크 복사'; }, 2000);
+};
+
+// 초기 진입: 쿼리 파라미터 반영 후 자동으로 첫 판결을 표시
+const initParams = new URLSearchParams(location.search);
+if (initParams.get('region') && REGION_LABELS[initParams.get('region')]) {
+  $('region').value = initParams.get('region');
+}
+if (['random', 'consensus', 'split'].includes(initParams.get('mode'))) {
+  setMode(initParams.get('mode'));
+}
+judge(initParams.get('cafe'));
+</script>
+</body>
+</html>
